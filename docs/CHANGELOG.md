@@ -7,16 +7,29 @@ Versioning: [SemVer](https://semver.org/spec/v2.0.0.html)
 
 ## [Unreleased]
 
-## [0.3.0]
+## [0.3.0] - 2026-12-31
 
 ### Changed
 
-- **Breaking:** Python 3.14.10 or newer is needed. On an older Python, pip keeps installing 0.2.3.
+- **Breaking:** Python 3.14.10 or newer is needed. On Python 3.13, and on 3.14 before 3.14.10, pip keeps
+  installing 0.2.3.
+- **Breaking:** no network, a timeout or an answer that cannot be read raises `APIError`, no longer an error of httpx
+  or pydantic. That error is the `__cause__`. `status_code` is `None` when there was no answer.
+- An empty slug, "." and ".." raise `ValueError` before the request, in every method that takes a slug.
 - pydantic 2.12.0 or newer is needed, the first with ready-made files for Python 3.14.
 - httpx stays below 1, whose API differs, so its release cannot break an installed `scrift`.
 - Each release carries PyPI attestations and an SBOM, so you can check that it was built from this repository.
 - The repository is `https://github.com/Vercroft/scrift-python`, the address for questions is
   support@scrift.app, and the copyright holder is Vercroft.
+
+### Fixed
+
+- API keys with "-" or "_" after the prefix are accepted. The API issues such keys, and the client refused them.
+- A slug is percent-encoded, so it always stays one part of the address.
+- An error answer whose JSON has an unexpected shape raises the error of its status.
+- A `Retry-After` that is negative or not a finite number counts as absent: the client waits 1 second, and
+  `retry_after` is `None`. A fraction is rounded up.
+- A constructor called with wrong arguments no longer prints a second error.
 
 ## [0.2.3] - 2026-10-09
 

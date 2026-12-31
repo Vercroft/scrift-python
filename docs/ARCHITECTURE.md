@@ -12,6 +12,9 @@ OpenAI's Python SDKs - the gold standard for Python API clients in 2026.
 scrift/
 ├── _client.py          # Entry point - ScriftClient instantiation
 ├── _http.py            # HTTP transport - auth, retries, error mapping
+├── _responses.py       # Reads an answer into its model, with the rate limit
+├── _api_key.py         # Checks the shape of the API key
+├── _slug.py            # Checks a slug and encodes it for a path
 ├── models.py           # Pydantic v2 response models (camelCase → snake_case)
 ├── exceptions.py       # Exception hierarchy
 └── resources/
@@ -25,9 +28,11 @@ scrift/
 
 ```
 _client.py
-└── resources/      (resources know about _http and models)
-    └── _http.py    (http knows about exceptions only)
-        └── exceptions.py
+├── _api_key.py
+└── resources/      (resources know about _http, _responses, _slug and models)
+    ├── _http.py        (knows about exceptions only)
+    ├── _responses.py   (knows about exceptions and models)
+    └── _slug.py        (knows nothing of the package)
 ```
 
 Dependencies point inward only. Resources never import each other.
@@ -38,9 +43,10 @@ this package - pure Pydantic.
 
 1. Backend ships the new route first
 2. Add response model to `models.py`
-3. Add method to the relevant resource file in `resources/`
-4. Add tests in `tests/`
-5. Never touch `_client.py` or `_http.py` for new features
+3. Add a function to `_responses.py` that reads the answer into it
+4. Add method to the relevant resource file in `resources/`; a slug goes into a path only through `quote_slug`
+5. Add tests in `tests/`
+6. Never touch `_client.py` or `_http.py` for new features
 
 New top-level resource (e.g. webhooks):
 
@@ -56,6 +62,10 @@ New top-level resource (e.g. webhooks):
 - User-Agent: scrift-python/{version}
 - Retry once on 429 with Retry-After respect
 - No retry on other 4xx - fail fast
+- No retry without an answer (no network, a timeout): `APIError` with `status_code` `None` and the httpx error as its
+  cause
+- A success whose body does not fit its model: `APIError` with the status of the answer
+- Error answers give their `error` and `message` only when they are text in a JSON object
 
 ## Models
 

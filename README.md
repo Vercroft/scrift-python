@@ -82,7 +82,8 @@ with Scrift(api_key="scrf_...") as client:
         print(f"Retry after {e.retry_after}s")
 ```
 
-All exceptions inherit from `ScriftError` and carry `status_code`, `error_code`, and `message`.
+Every fault of a request raises a `ScriftError`, which carries `status_code`, `error_code`, and `message`. An argument
+that cannot be right, such as an empty slug, raises `ValueError` before anything is sent.
 
 | Exception | HTTP status |
 |---|---|
@@ -90,7 +91,9 @@ All exceptions inherit from `ScriftError` and carry `status_code`, `error_code`,
 | `NotFoundError` | 404 |
 | `ValidationError` | 422 |
 | `RateLimitError` (`ScriftRateLimitError`) | 429 (auto-retries once, capped at 30s) |
-| `APIError` | everything else |
+| `APIError` | every other status |
+| `APIError` | no answer, such as a timeout or no network: `status_code` is `None`, and `__cause__` is the error behind it |
+| `APIError` | a success whose body cannot be read: `status_code` is that of the answer |
 
 ## Links
 
