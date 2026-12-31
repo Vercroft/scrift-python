@@ -7,6 +7,17 @@ Versioning: [SemVer](https://semver.org/spec/v2.0.0.html)
 
 ## [Unreleased]
 
+## [0.3.0]
+
+### Changed
+
+- **Breaking:** Python 3.14.10 or newer is needed. On an older Python, pip keeps installing 0.2.3.
+- pydantic 2.12.0 or newer is needed, the first with ready-made files for Python 3.14.
+- httpx stays below 1, whose API differs, so its release cannot break an installed `scrift`.
+- Each release carries PyPI attestations and an SBOM, so you can check that it was built from this repository.
+- The repository is `https://github.com/Vercroft/scrift-python`, the address for questions is
+  support@scrift.app, and the copyright holder is Vercroft.
+
 ## [0.2.3] - 2026-10-09
 
 ### Fixed

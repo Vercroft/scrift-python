@@ -2,7 +2,7 @@
 
 ## Overview
 
-The Scrift Python SDK targets **Python 3.13+**. It is a thin, typed HTTP client over the Scrift REST API.
+The Scrift Python SDK targets **Python 3.14.10 or newer**. It is a thin, typed HTTP client over the Scrift REST API.
 It follows the same resource-oriented pattern used by Anthropic, Stripe, and
 OpenAI's Python SDKs - the gold standard for Python API clients in 2026.
 
@@ -17,6 +17,7 @@ scrift/
 └── resources/
     ├── catalog.py      # CatalogResource - get, list, batch, search
     ├── svg.py          # SvgResource - get (returns raw bytes)
+    ├── raster.py       # RasterResource - get_png, get_webp (return raw bytes)
     └── brand.py        # BrandResource - get by domain
 ```
 
@@ -70,4 +71,5 @@ Follows semantic versioning (SemVer):
 - MINOR: new methods, backward compatible
 - MAJOR: breaking changes (rename, remove, signature change)
 
-Never make breaking changes in a minor or patch release.
+Never make breaking changes in a minor or patch release. Before 1.0.0 a minor release may drop a Python version, as
+0.3.0 did.

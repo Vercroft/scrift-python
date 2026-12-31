@@ -1,14 +1,18 @@
 # scrift
 
-[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-
 Python SDK for the [Scrift](https://scrift.app) brand asset API. Fetch brand colours, SVG logos, raster exports, and metadata for thousands of companies - one API call at a time.
+
+[![CI](https://github.com/Vercroft/scrift-python/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Vercroft/scrift-python/actions/workflows/ci.yml)
+[![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/Vercroft/scrift-python/badge)](https://scorecard.dev/viewer/?uri=github.com/Vercroft/scrift-python)
 
 ## Installation
 
 ```bash
 pip install scrift
 ```
+
+It needs Python 3.14.10 or newer. On Python 3.13, or on 3.14 before 3.14.10, pip installs
+0.2.3.
 
 ## Quick start
 
@@ -92,7 +96,13 @@ All exceptions inherit from `ScriftError` and carry `status_code`, `error_code`,
 
 - [Scrift](https://scrift.app)
 - [API Documentation](https://docs.scrift.app)
+- [Changelog](https://github.com/Vercroft/scrift-python/blob/main/docs/CHANGELOG.md)
+- [Contributing](https://github.com/Vercroft/scrift-python/blob/main/docs/CONTRIBUTING.md) and [architecture](https://github.com/Vercroft/scrift-python/blob/main/docs/ARCHITECTURE.md)
+- [Issues](https://github.com/Vercroft/scrift-python/issues), or write to [support@scrift.app](mailto:support@scrift.app)
+- Security issues: report them privately through the repository's [Security tab](https://github.com/Vercroft/scrift-python/security)
+  ("Report a vulnerability"), never in a public issue
+- [TypeScript SDK](https://github.com/Vercroft/scrift-js)
 
 ## License
 
-MIT
+MIT, see [LICENSE](https://github.com/Vercroft/scrift-python/blob/main/LICENSE).

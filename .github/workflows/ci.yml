@@ -62,6 +62,8 @@ jobs:
           uv venv --python 3.14.10 "$VIRTUAL_ENV"
           uv pip install --resolution lowest-direct -r pyproject.toml --group dev
           uv pip install --no-config --no-deps -e .
+      - name: They are the versions pyproject.toml promises
+        run: uv run --active --no-sync python scripts/check-lowest-versions.py
       - name: Tests
         run: uv run --active --no-sync pytest
 

@@ -1,112 +1,105 @@
-# Contributing to scrift-python
+# Contributing to `scrift`
 
-Thank you for your interest in contributing. This document covers
-everything you need to get started.
+The Python SDK for the Scrift API, published to PyPI as `scrift`. How to report a bug, who may open pull requests and
+how to report a vulnerability are the same for every Vercroft repository: see the organisation's
+[contribution guide](https://github.com/Vercroft/.github/blob/main/CONTRIBUTING.md) and
+[security policy](https://github.com/Vercroft/.github/blob/main/SECURITY.md). This page holds only what is specific
+here.
 
-## Prerequisites
+## Commands
 
-- Python 3.13+
-- uv (https://docs.astral.sh/uv/)
+Install [uv](https://docs.astral.sh/uv/) 0.13.7, the version CI uses; it installs the Python that `.python-version`
+names. Each row is what CI runs, in the job named in the last column.
 
-## Setup
+| To | Run | CI job |
+|---|---|---|
+| Install, with the git hook | `uv sync --locked && pre-commit install` | every job that uses uv (`uv sync --locked`) |
+| Check formatting | `uv run --locked ruff format --check` | Format, lint and types |
+| Lint | `uv run --locked ruff check` | Format, lint and types |
+| Check types | `uv run --locked mypy` | Format, lint and types |
+| Run the full tests with the coverage floor of `pyproject.toml` (85 %) | `uv run --locked pytest --cov` | Python 3.14.10 |
+| Run them on Python 3.15, in an environment of its own | `UV_PROJECT_ENVIRONMENT=.venv-3.15 uv run --locked --python 3.15 pytest --cov` | Python 3.15 |
+| Run one test file | `uv run --locked pytest tests/test_catalog.py` | none |
+| Run the tests with the lowest httpx and pydantic the package promises | the block below | Lowest versions |
+| Check every locked package is at least 7 days old | `uv lock --check` | dependency-age |
+| Run every small check, the hooks of `.pre-commit-config.yaml`: no em or en dashes, suppressions listed in `.suppressions` ([allowed forms](https://github.com/Vercroft/engineering-practices/blob/main/docs/suppressions.md)), zizmor (set up once: `VENV="${TMPDIR:-/tmp}/scrift-python-ci-venv"; python3 -m venv "$VENV"; "$VENV/bin/pip" install --require-hashes --only-binary :all: -r .github/requirements/pre-commit.txt -r .github/requirements/zizmor.txt`) | `PATH="$VENV/bin:$PATH" pre-commit run --all-files --hook-stage manual` | Repository checks |
+| Check the links between the repository's own files | `lychee --offline --no-progress './**/*.md'` | Local links |
+| Scan the staged changes for secrets with `.gitleaks.toml` (CI scans the full history) | `pre-commit run gitleaks` | Secret scan / Full history |
+| Build the wheel and the source archive into `dist/` | `uv build` | Test and build (a release) |
 
-```bash
-git clone https://github.com/Phazeo/scrift-python.git
-cd scrift-python
-uv sync --all-extras
+The lowest versions go into an environment of their own, so `uv.lock` stays as it is:
+
+```sh
+export VIRTUAL_ENV="$PWD/.venv-lowest"
+uv venv --clear --python 3.14.10 "$VIRTUAL_ENV"
+uv pip install --resolution lowest-direct -r pyproject.toml --group dev
+uv pip install --no-config --no-deps -e .
+uv run --active --no-sync python scripts/check-lowest-versions.py
+uv run --active --no-sync pytest
+unset VIRTUAL_ENV
 ```
 
-## Project structure
+`Gate summary` passes only when every CI job passed or was skipped.
 
-See [ARCHITECTURE.md](ARCHITECTURE.md) for the full layer breakdown.
+## Map
 
-## Making changes
+| Path | Holds |
+|---|---|
+| `scrift/` | The SDK; [ARCHITECTURE.md](ARCHITECTURE.md) explains its layers and how to add an endpoint |
+| `scrift/__init__.py` | The public names, and the version: `__version__` is its only place |
+| `tests/` | One file per resource; `conftest.py` holds the client and the example answers |
+| `docs/` | The architecture and the changelog; `decisions/` holds why |
+| `.github/workflows/` | CI with its Gate summary, the PyPI release, the secret scan, files and credits, CodeQL, Scorecard, the link checks, and the package age check with its daily re-run |
+| `.github/requirements/` | The hash-pinned pre-commit and zizmor that CI installs |
+| `.gitleaks.toml`, `.gitleaksignore`, `.pre-commit-config.yaml` | The secret and personal-data rules, the history findings that are not secrets, and the hooks |
+| `scripts/check-lowest-versions.py` | Checks that the lowest-versions environment holds exactly what `pyproject.toml` promises |
+| `scripts/check-suppressions.sh`, `.suppressions` | The suppression check and the listing it compares against |
 
-### Adding a new endpoint
+## Boundaries
 
-1. Add the response model to `scrift/models.py`
-2. Add the method to the relevant file in `scrift/resources/`
-3. Add tests in `tests/` - both happy path and error cases
-4. Update the method reference table in `README.md`
+- Never edit `uv.lock` by hand: run `uv lock`.
+- Never raise the lowest httpx or pydantic without a need: every customer of the package has to follow. A new lowest
+  version is a line in the changelog.
+- Never call the real API in a test: use the `respx_mock` fixture.
+- Never put a real API key in a test: use `scrf_testkey123456`, the one placeholder `.gitleaks.toml` allows.
+- Never import a type only under `TYPE_CHECKING` in `scrift/`: `inspect.signature` on a public method would fail
+  (`tests/test_signatures.py`).
+- Never put logic of a resource in `_http.py`: it only carries requests.
+- Never add a dependency without the maintainers.
+- Never edit `scripts/check-suppressions.sh`: it is the organisation's script from
+  [suppressions](https://github.com/Vercroft/engineering-practices/blob/main/docs/suppressions.md), replaced whole.
+- Never break a public name, signature or error in a patch release.
 
-### Adding a new resource
+## Done means
 
-1. Create `scrift/resources/{name}.py`
-2. Register it in `scrift/_client.py`: `self.{name} = {Name}Resource(self._http)`
-3. Export from `scrift/__init__.py`
-4. Add tests in `tests/test_{name}.py`
+- Every command in the table passes, as CI runs it.
+- New behaviour has a test that failed before the change.
+- Every document the change makes wrong is updated or deleted in the same pull request, the method table in `README.md`
+  included; a change users notice adds a line to [CHANGELOG.md](CHANGELOG.md).
 
-### Never do this
+## Commits and pull requests
 
-- Do not add business logic to `_http.py` - it is transport only
-- Do not make real HTTP calls in tests - use respx mocks
-- Do not break existing method signatures without a major version bump
-- Do not add dependencies without discussion
+Follow the standard's [section 6](https://github.com/Vercroft/engineering-practices/blob/main/STANDARD.md#6-git-pull-requests-and-merging).
 
-## Running tests
+## Release
 
-```bash
-uv run pytest tests/ --cov=scrift --cov-report=term-missing -v
+```mermaid
+flowchart LR
+  PR[Pull request] --> CI[CI and Gate summary]
+  CI --> Approval[Maintainer approval]
+  Approval --> Main[Merge to main]
+  Main --> Tag[Signed release tag]
+  Tag --> Build[Build job: tag check, tests, wheel alone]
+  Build --> Yes[Approval in the pypi environment]
+  Yes --> PyPI[PyPI, with attestations and SBOM]
 ```
 
-## Quality gates (all must pass before submitting a PR)
+Only a maintainer releases, and nothing is pushed to `main`:
 
-```bash
-uv run ruff check .
-uv run ruff format --check .
-uv run mypy scrift/
-uv run pytest tests/ --cov=scrift --cov-report=term-missing --cov-fail-under=85 -v
-```
+1. In a pull request, set `__version__` in `scrift/__init__.py` and give the version its date in `CHANGELOG.md`.
+2. After the merge, on an up-to-date `main`, tag it: `git tag -s vX.Y.Z -m vX.Y.Z`, then `git push origin vX.Y.Z`.
+3. Approve the `pypi` environment when the build job is green.
+4. Check the new version and its attestations on [PyPI](https://pypi.org/project/scrift/).
 
-## Submitting a PR
-
-1. Fork the repo
-2. Create a branch: `git checkout -b feat/your-feature`
-3. Make changes and ensure all quality gates pass
-4. Open a PR against `main` with a clear description
-5. A maintainer will review within a few days
-
-## Releasing
-
-Releases are published to PyPI automatically via GitHub Actions using
-[Trusted Publishing](https://docs.pypi.org/trusted-publishers/) — no API
-token is stored anywhere.
-
-### Who can release
-
-Only maintainers with push access to `Phazeo/scrift-python` can trigger
-a release. All releases require manual approval in the `pypi` GitHub
-environment before publishing.
-
-### Release process
-
-1. Ensure all changes are merged to `main` and CI is green
-2. Bump the version in `pyproject.toml` and `scrift/__init__.py`
-3. Update `docs/CHANGELOG.md` with the new version entry
-4. Commit: `git commit -m "chore: bump version to vX.Y.Z"`
-5. Push to main: `git push origin main`
-6. Tag the release: `git tag vX.Y.Z && git push origin vX.Y.Z`
-7. GitHub Actions triggers automatically — go to the Actions tab
-8. Review and approve the `pypi` environment deployment
-9. Verify on PyPI: `pip install scrift==X.Y.Z`
-
-### Version format
-
-Follows [Semantic Versioning](https://semver.org/):
-
-- Patch `0.2.x` — bug fixes, non-breaking improvements
-- Minor `0.x.0` — new features, backward compatible
-- Major `x.0.0` — breaking API changes
-
-## Reporting bugs
-
-Open a GitHub issue with:
-
-- Python version
-- SDK version (`pip show scrift`)
-- Minimal reproduction code
-- Expected vs actual behaviour
-
-## Questions
-
-Email hello@phazeo.com or open a GitHub discussion.
+PyPI never replaces a published file. When the upload itself failed, re-run the failed job: it uploads the same files.
+When a published version is wrong, release the next one.
