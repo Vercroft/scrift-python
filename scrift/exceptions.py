@@ -78,4 +78,9 @@ class ValidationError(ScriftError):
 
 
 class APIError(ScriftError):
-    """Raised for any other non-success status code."""
+    """Raised for any other status code, and when there is no answer that can be used.
+
+    ``status_code`` is ``None`` when the request got no answer (no network, a timeout), and
+    the success status when the answer's body cannot be read. ``__cause__`` is the error
+    behind it.
+    """

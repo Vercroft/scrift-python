@@ -1,7 +1,9 @@
 """Attach JSON models to HTTP responses (body + X-RateLimit-* headers)."""
 
 import httpx
+from pydantic import BaseModel
 
+from scrift.exceptions import APIError
 from scrift.models import (
     BatchResponse,
     BrandResponse,
@@ -31,18 +33,26 @@ def _header_int(headers: httpx.Headers, name: str) -> int | None:
         return None
 
 
+def _read[Model: BaseModel](model: type[Model], response: httpx.Response) -> Model:
+    try:
+        return model.model_validate(response.json())
+    except (ValueError, RecursionError) as exc:  # pydantic's ValidationError is a ValueError
+        msg = f"The answer is not the JSON of a {model.__name__}"
+        raise APIError(msg, status_code=response.status_code) from exc
+
+
 def service_response_from_http(response: httpx.Response) -> ServiceResponse:
-    obj = ServiceResponse.model_validate(response.json())
+    obj = _read(ServiceResponse, response)
     return obj.model_copy(update={"rate_limit": _rate_limit_from_headers(response.headers)})
 
 
 def brand_response_from_http(response: httpx.Response) -> BrandResponse:
-    obj = BrandResponse.model_validate(response.json())
+    obj = _read(BrandResponse, response)
     return obj.model_copy(update={"rate_limit": _rate_limit_from_headers(response.headers)})
 
 
 def batch_response_from_http(response: httpx.Response) -> BatchResponse:
-    obj = BatchResponse.model_validate(response.json())
+    obj = _read(BatchResponse, response)
     rl = _rate_limit_from_headers(response.headers)
     merged = {
         slug: (svc.model_copy(update={"rate_limit": rl}) if svc is not None else None)
@@ -52,14 +62,14 @@ def batch_response_from_http(response: httpx.Response) -> BatchResponse:
 
 
 def catalog_list_response_from_http(response: httpx.Response) -> CatalogListResponse:
-    obj = CatalogListResponse.model_validate(response.json())
+    obj = _read(CatalogListResponse, response)
     rl = _rate_limit_from_headers(response.headers)
     items = [item.model_copy(update={"rate_limit": rl}) for item in obj.items]
     return obj.model_copy(update={"rate_limit": rl, "items": items})
 
 
 def search_response_from_http(response: httpx.Response) -> SearchResponse:
-    obj = SearchResponse.model_validate(response.json())
+    obj = _read(SearchResponse, response)
     rl = _rate_limit_from_headers(response.headers)
     matches = [m.model_copy(update={"rate_limit": rl}) for m in obj.matches]
     return obj.model_copy(update={"rate_limit": rl, "matches": matches})

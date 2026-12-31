@@ -74,7 +74,7 @@ class HttpClient:
         params: dict[str, Any] | None = None,
         json: Any | None = None,
     ) -> httpx.Response:
-        response = self._client.request(method, path, params=params, json=json)
+        response = self._send(method, path, params=params, json=json)
 
         if response.status_code == HTTPStatus.TOO_MANY_REQUESTS:
             retry_after = _parse_retry_after_seconds(response)
@@ -84,12 +84,27 @@ class HttpClient:
                 else 1.0
             )
             time.sleep(delay)
-            response = self._client.request(method, path, params=params, json=json)
+            response = self._send(method, path, params=params, json=json)
 
         if response.is_success:
             return response
 
         _raise_for_status(response)
+
+    def _send(
+        self,
+        method: str,
+        path: str,
+        *,
+        params: dict[str, Any] | None,
+        json: Any | None,
+    ) -> httpx.Response:
+        try:
+            return self._client.request(method, path, params=params, json=json)
+        except (httpx.RequestError, httpx.InvalidURL) as exc:
+            # repr, because the text of a dropped connection can be empty.
+            msg = f"The request failed: {exc!r}"
+            raise APIError(msg) from exc
 
     def close(self) -> None:
         self._client.close()
