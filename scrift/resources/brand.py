@@ -1,20 +1,15 @@
 """Brand resource - look up a brand by domain."""
 
-from __future__ import annotations
-
-from typing import TYPE_CHECKING
-
+from scrift._http import HttpClient
 from scrift._responses import brand_response_from_http
-
-if TYPE_CHECKING:
-    from scrift._http import HttpClient
-    from scrift.models import BrandResponse
+from scrift.models import BrandResponse
 
 
 class BrandResource:
     """Operations on /v1/brand."""
 
     def __init__(self, http: HttpClient) -> None:
+        """Take the transport that every request goes through."""
         self._http = http
 
     def get(self, domain: str) -> BrandResponse:

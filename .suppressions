@@ -1,0 +1,1 @@
+tests/test_gate_summary.py: # noqa: S603  # runs the gate's own step with this Python, no shell

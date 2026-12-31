@@ -1,7 +1,5 @@
 """API key validation."""
 
-from __future__ import annotations
-
 import pytest
 
 from scrift import Scrift
@@ -12,6 +10,8 @@ from scrift import Scrift
     [
         "scrf_testkey123456",
         "scrf_int_internal0001",
+        "scrf_test-key_123456",
+        "scrf_int_test-key_0001",
         "opaque_legacy_key_value_12345",
     ],
 )

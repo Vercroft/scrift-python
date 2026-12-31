@@ -1,7 +1,5 @@
 """ScriftClient - main entry point for the SDK."""
 
-from __future__ import annotations
-
 import warnings
 
 from scrift._api_key import validate_api_key
@@ -10,6 +8,9 @@ from scrift.resources.brand import BrandResource
 from scrift.resources.catalog import CatalogResource
 from scrift.resources.raster import RasterResource
 from scrift.resources.svg import SvgResource
+
+_DEFAULT_BASE_URL = "https://api.scrift.app"
+_DEFAULT_TIMEOUT = 30.0
 
 
 class ScriftClient:
@@ -23,6 +24,10 @@ class ScriftClient:
         brand = client.catalog.get("stripe")
     """
 
+    # Closed until fully initialized, so a constructor that fails does not leave a half-built
+    # client that trips __del__ / ResourceWarning.
+    _closed = True
+
     def __init__(
         self,
         api_key: str,
@@ -30,12 +35,7 @@ class ScriftClient:
         base_url: str | None = None,
         timeout: float | None = None,
     ) -> None:
-        # Closed until fully initialized so failed validation does not leave a half-built
-        # client that trips __del__ / ResourceWarning.
-        self._closed = True
         validate_api_key(api_key)
-        from scrift._http import _DEFAULT_BASE_URL, _DEFAULT_TIMEOUT
-
         self._http = HttpClient(
             api_key=api_key,
             base_url=base_url if base_url is not None else _DEFAULT_BASE_URL,

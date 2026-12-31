@@ -1,15 +1,8 @@
 """Tests for client-side argument validation on RasterResource."""
 
-from __future__ import annotations
-
 import pytest
 
 from scrift import Scrift
-
-
-@pytest.fixture
-def client() -> Scrift:
-    return Scrift(api_key="scrf_testkey123456")
 
 
 class TestRasterPngValidation:

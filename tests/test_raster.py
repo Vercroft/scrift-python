@@ -1,7 +1,5 @@
 """Tests for RasterResource (PNG / WebP)."""
 
-from __future__ import annotations
-
 from typing import TYPE_CHECKING
 
 import httpx

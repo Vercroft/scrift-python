@@ -5,14 +5,12 @@ page, and only a new release can change them. 0.2.2 shipped a ``Repository``
 link to an organisation that does not exist; this test makes that impossible.
 """
 
-from __future__ import annotations
-
 import re
 import tomllib
 from pathlib import Path
 
 _PYPROJECT = Path(__file__).resolve().parents[1] / "pyproject.toml"
-_THIS_REPOSITORY = "https://github.com/Phazeo/scrift-python"
+_THIS_REPOSITORY = "https://github.com/Vercroft/scrift-python"
 _GITHUB_URL = re.compile(r"https?://(?:www\.)?github\.com/[^\s\"'<>)]*", re.IGNORECASE)
 
 

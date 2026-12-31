@@ -1,0 +1,13 @@
+# Findings in git history that are not secrets. History is not rewritten, so each is listed here by fingerprint
+# (commit:file:rule:line), grouped by rule, with why it is safe. A new finding is fixed in the tree, never
+# added here.
+
+# email (4): The project's earlier role addresses in the package metadata and the contribution guide; none is a
+# person's address, and the tree no longer has them.
+c6eebbf3f6b28044a5828c24d3448fedc2cd2073:docs/CONTRIBUTING.md:email:80
+c6eebbf3f6b28044a5828c24d3448fedc2cd2073:pyproject.toml:email:8
+2ec1a66c90ed6d05567d77676549a03f09b9e28d:docs/CONTRIBUTING.md:email:80
+2ec1a66c90ed6d05567d77676549a03f09b9e28d:pyproject.toml:email:8
+
+# url-host (1): The licence badge's image host in the first README; the tree no longer links it.
+c6eebbf3f6b28044a5828c24d3448fedc2cd2073:README.md:url-host:3

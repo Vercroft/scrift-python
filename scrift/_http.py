@@ -1,8 +1,8 @@
 """Low-level HTTP transport - auth injection, error mapping, retry on 429."""
 
-from __future__ import annotations
-
+import math
 import time
+from http import HTTPStatus
 from typing import Any, NoReturn
 
 import httpx
@@ -16,9 +16,13 @@ from scrift.exceptions import (
     ValidationError,
 )
 
-_DEFAULT_BASE_URL = "https://api.scrift.app"
-_DEFAULT_TIMEOUT = 30.0
 _MAX_RETRY_AFTER_SECONDS = 30.0
+
+_ERROR_BY_STATUS: dict[int, type[ScriftError]] = {
+    HTTPStatus.UNAUTHORIZED: AuthenticationError,
+    HTTPStatus.NOT_FOUND: NotFoundError,
+    HTTPStatus.UNPROCESSABLE_CONTENT: ValidationError,
+}
 
 
 def _get_version() -> str:
@@ -34,8 +38,8 @@ class HttpClient:
         self,
         *,
         api_key: str,
-        base_url: str = _DEFAULT_BASE_URL,
-        timeout: float = _DEFAULT_TIMEOUT,
+        base_url: str,
+        timeout: float,
     ) -> None:
         self._client = httpx.Client(
             base_url=base_url,
@@ -74,22 +78,32 @@ class HttpClient:
         params: dict[str, Any] | None = None,
         json: Any | None = None,
     ) -> httpx.Response:
-        response = self._client.request(method, path, params=params, json=json)
+        response = self._send(method, path, params=params, json=json)
 
-        if response.status_code == 429:
+        if response.status_code == HTTPStatus.TOO_MANY_REQUESTS:
             retry_after = _parse_retry_after_seconds(response)
-            delay = (
-                min(float(retry_after), _MAX_RETRY_AFTER_SECONDS)
-                if retry_after is not None
-                else 1.0
-            )
-            time.sleep(delay)
-            response = self._client.request(method, path, params=params, json=json)
+            time.sleep(1.0 if retry_after is None else min(retry_after, _MAX_RETRY_AFTER_SECONDS))
+            response = self._send(method, path, params=params, json=json)
 
         if response.is_success:
             return response
 
         _raise_for_status(response)
+
+    def _send(
+        self,
+        method: str,
+        path: str,
+        *,
+        params: dict[str, Any] | None,
+        json: Any | None,
+    ) -> httpx.Response:
+        try:
+            return self._client.request(method, path, params=params, json=json)
+        except (httpx.RequestError, httpx.InvalidURL) as exc:
+            # repr, because the text of a dropped connection can be empty.
+            msg = f"The request failed: {exc!r}"
+            raise APIError(msg) from exc
 
     def close(self) -> None:
         self._client.close()
@@ -100,46 +114,35 @@ def _parse_retry_after_seconds(response: httpx.Response) -> float | None:
     if header is None:
         return None
     try:
-        return float(header)
-    except (ValueError, TypeError):
+        seconds = float(header)
+    except ValueError:
         return None
-
-
-def _retry_after_int(response: httpx.Response) -> int | None:
-    raw = _parse_retry_after_seconds(response)
-    if raw is None:
-        return None
-    return int(raw)
+    return seconds if math.isfinite(seconds) and seconds >= 0 else None
 
 
 def _raise_for_status(response: httpx.Response) -> NoReturn:
     """Map HTTP status to the appropriate ScriftError subclass."""
     status = response.status_code
     error_code: str | None = None
-    message: str = f"HTTP {status}"
+    message = f"HTTP {status}"
 
     try:
         body = response.json()
-        error_code = body.get("error")
-        message = body.get("message", message)
-    except (ValueError, UnicodeDecodeError):
-        pass
+    except ValueError, RecursionError:
+        body = None
+    if isinstance(body, dict):
+        if isinstance(body.get("error"), str):
+            error_code = body["error"]
+        if isinstance(body.get("message"), str):
+            message = body["message"]
 
-    exc_cls: type[ScriftError]
-    if status == 401:
-        exc_cls = AuthenticationError
-    elif status == 404:
-        exc_cls = NotFoundError
-    elif status == 422:
-        exc_cls = ValidationError
-    elif status == 429:
+    if status == HTTPStatus.TOO_MANY_REQUESTS:
+        retry_after = _parse_retry_after_seconds(response)
         raise ScriftRateLimitError(
             message,
             status_code=status,
             error_code=error_code,
-            retry_after=_retry_after_int(response),
+            retry_after=math.ceil(retry_after) if retry_after is not None else None,
         )
-    else:
-        exc_cls = APIError
-
+    exc_cls = _ERROR_BY_STATUS.get(status, APIError)
     raise exc_cls(message, status_code=status, error_code=error_code)

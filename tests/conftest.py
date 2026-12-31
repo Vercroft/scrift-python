@@ -1,7 +1,5 @@
 """Shared fixtures for Scrift SDK tests."""
 
-from __future__ import annotations
-
 from typing import TYPE_CHECKING
 
 import pytest
@@ -17,9 +15,10 @@ TEST_API_KEY = "scrf_testkey123456"
 
 
 @pytest.fixture
-def client() -> Scrift:
+def client() -> Iterator[Scrift]:
     """Pre-configured Scrift client; register routes with respx in each test."""
-    return Scrift(api_key=TEST_API_KEY)
+    with Scrift(api_key=TEST_API_KEY) as client:
+        yield client
 
 
 @pytest.fixture

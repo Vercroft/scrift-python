@@ -5,30 +5,93 @@ on:
     tags:
       - 'v*'
 
+permissions: {}
+
 jobs:
-  publish:
+  # Tests and builds with no right but to read. What it hands over is exactly what is published.
+  build:
+    name: Test and build
     runs-on: ubuntu-latest
-    environment:
-      name: pypi
+    timeout-minutes: 15
     permissions:
-      id-token: write
       contents: read
-
     steps:
-      - name: Checkout
-        uses: actions/checkout@v6
-
-      - name: Install uv
-        uses: astral-sh/setup-uv@v7
-
-      - name: Install Python 3.13
-        run: uv python install 3.13
-
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The tag check needs main's history.
+          fetch-depth: 0
+          persist-credentials: false
+      # No cache in a release: a cache written by another run could change what is published.
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          version: "0.13.7"
+          enable-cache: false
+      - name: Install (the lockfile must be current)
+        run: uv sync --locked
+      - name: Refuse a tag that is not the package's version or not on main
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          version=$(uv run --locked python -c "import scrift; print(scrift.__version__)")
+          if [ "$TAG" != "v$version" ]; then
+            echo "::error::the tag is $TAG, but the package's version is $version"
+            exit 1
+          fi
+          if ! git merge-base --is-ancestor HEAD origin/main; then
+            echo "::error::the tagged commit is not on main"
+            exit 1
+          fi
+      - name: Tests with the coverage floor
+        run: uv run --locked pytest --cov
       - name: Build
         run: uv build
+      # Outside the checkout, so that the import finds the installed wheel and not the source.
+      - name: Install the wheel alone and import it
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          uv venv "$RUNNER_TEMP/clean"
+          uv pip install --python "$RUNNER_TEMP/clean" dist/*.whl
+          cd "$RUNNER_TEMP"
+          clean/bin/python -I -c "import os, scrift; assert 'v' + scrift.__version__ == os.environ['TAG'], scrift.__version__"
+      - name: SBOM (CycloneDX) of the locked runtime dependencies
+        run: uv export --locked --no-dev --format cyclonedx1.5 --output-file "$RUNNER_TEMP/scrift.cdx.json" --quiet
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dist
+          path: dist/
+          if-no-files-found: error
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sbom
+          path: ${{ runner.temp }}/scrift.cdx.json
+          if-no-files-found: error
 
-      - name: Smoke test
-        run: uv run --isolated --no-project --with dist/*.whl python -c "import scrift; print(scrift.__version__)"
-
-      - name: Publish
-        run: uv publish
+  # The only job that can publish. It runs none of the repository's code.
+  publish:
+    name: Publish
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # PyPI's trusted publisher for this package names this workflow file and this environment.
+    environment: pypi
+    permissions:
+      # PyPI trusted publishing (OIDC, no token) and signing the attestations.
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: dist
+          path: dist/
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: sbom
+          path: sbom/
+      - name: Attest the SBOM against the files
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: dist/*
+          sbom-path: sbom/scrift.cdx.json
+      # Uploads everything in dist/ and adds PyPI's attestations by itself. It refuses to replace a published file.
+      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3

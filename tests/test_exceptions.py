@@ -1,7 +1,5 @@
 """Tests for HTTP error mapping and 429 retry logic."""
 
-from __future__ import annotations
-
 from typing import TYPE_CHECKING
 from unittest.mock import patch
 
@@ -81,6 +79,28 @@ class TestErrorMapping:
             client.catalog.get("stripe")
         assert exc_info.value.status_code == 502
         assert "502" in exc_info.value.message
+
+    @pytest.mark.parametrize(
+        "body",
+        [
+            pytest.param(b"[1]", id="list"),
+            pytest.param(b'"text"', id="string"),
+            pytest.param(b"null", id="null"),
+            pytest.param(b'{"error": 3, "message": 4}', id="fields-are-no-text"),
+            pytest.param(b"[" * 200_000, id="nested-too-deep"),
+        ],
+    )
+    def test_error_body_of_another_shape_counts_as_no_json(
+        self, respx_mock: respx.MockRouter, client: Scrift, body: bytes
+    ) -> None:
+        respx_mock.get("https://api.scrift.app/v1/catalog/stripe").mock(
+            return_value=httpx.Response(500, content=body)
+        )
+        with pytest.raises(APIError) as exc_info:
+            client.catalog.get("stripe")
+        assert exc_info.value.status_code == 500
+        assert exc_info.value.message == "HTTP 500"
+        assert exc_info.value.error_code is None
 
 
 class TestRateLimitRetry:
@@ -170,8 +190,35 @@ class TestRateLimitRetry:
                 client.catalog.get("stripe")
             assert exc_info.value.retry_after is None
 
+    @pytest.mark.parametrize("value", ["-1", "nan", "inf", "1e400"])
+    def test_retry_after_that_is_no_waiting_time_counts_as_absent(
+        self, respx_mock: respx.MockRouter, client: Scrift, value: str
+    ) -> None:
+        respx_mock.get("https://api.scrift.app/v1/catalog/stripe").mock(
+            return_value=httpx.Response(429, json=ERROR_RATE_LIMIT, headers={"Retry-After": value})
+        )
+        with patch("scrift._http.time.sleep") as mock_sleep:
+            with pytest.raises(ScriftRateLimitError) as exc_info:
+                client.catalog.get("stripe")
+            mock_sleep.assert_called_once_with(1.0)
+        assert exc_info.value.retry_after is None
+
+    def test_retry_after_is_never_shorter_than_the_header(
+        self, respx_mock: respx.MockRouter, client: Scrift
+    ) -> None:
+        respx_mock.get("https://api.scrift.app/v1/catalog/stripe").mock(
+            return_value=httpx.Response(429, json=ERROR_RATE_LIMIT, headers={"Retry-After": "0.9"})
+        )
+        with patch("scrift._http.time.sleep"), pytest.raises(ScriftRateLimitError) as exc_info:
+            client.catalog.get("stripe")
+        assert exc_info.value.retry_after == 1
+
 
 class TestContextManager:
+    def test_a_client_that_was_never_built_is_not_reported_as_unclosed(self) -> None:
+        # What Python leaves behind when the constructor's arguments are wrong.
+        Scrift.__new__(Scrift).__del__()
+
     def test_client_as_context_manager(self, respx_mock: respx.MockRouter) -> None:
         respx_mock.get("https://api.scrift.app/v1/catalog/stripe").mock(
             return_value=httpx.Response(200, json=SERVICE_JSON)

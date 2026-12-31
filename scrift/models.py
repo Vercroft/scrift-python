@@ -1,7 +1,5 @@
 """Pydantic v2 models matching real Scrift API response shapes."""
 
-from __future__ import annotations
-
 from dataclasses import dataclass
 
 from pydantic import BaseModel, ConfigDict, Field
