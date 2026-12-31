@@ -1,7 +1,5 @@
 """API key format validation (X-API-Key)."""
 
-from __future__ import annotations
-
 import re
 
 _SCRF_INTERNAL = re.compile(r"^scrf_int_[A-Za-z0-9]+$")

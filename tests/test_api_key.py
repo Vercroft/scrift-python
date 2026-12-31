@@ -1,7 +1,5 @@
 """API key validation."""
 
-from __future__ import annotations
-
 import pytest
 
 from scrift import Scrift

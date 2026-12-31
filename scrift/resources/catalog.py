@@ -1,27 +1,26 @@
 """Catalog resource - list, get, batch, search."""
 
-from __future__ import annotations
+import builtins
+from typing import Final
 
-from typing import TYPE_CHECKING
-
+from scrift._http import HttpClient
 from scrift._responses import (
     batch_response_from_http,
     catalog_list_response_from_http,
     search_response_from_http,
     service_response_from_http,
 )
+from scrift.models import BatchResponse, CatalogListResponse, SearchResponse, ServiceResponse
 
-if TYPE_CHECKING:
-    import builtins
-
-    from scrift._http import HttpClient
-    from scrift.models import BatchResponse, CatalogListResponse, SearchResponse, ServiceResponse
+_MAX_LIST_LIMIT: Final = 200
+_MAX_BATCH_SLUGS: Final = 50
 
 
 class CatalogResource:
     """Operations on /v1/catalog and /v1/search."""
 
     def __init__(self, http: HttpClient) -> None:
+        """Take the transport that every request goes through."""
         self._http = http
 
     def get(self, slug: str) -> ServiceResponse:
@@ -39,8 +38,8 @@ class CatalogResource:
         if limit < 1:
             msg = "limit must be >= 1"
             raise ValueError(msg)
-        if limit > 200:
-            msg = "limit must be <= 200"
+        if limit > _MAX_LIST_LIMIT:
+            msg = f"limit must be <= {_MAX_LIST_LIMIT}"
             raise ValueError(msg)
         if offset < 0:
             msg = "offset must be >= 0"
@@ -54,10 +53,14 @@ class CatalogResource:
         if not slugs:
             msg = "slugs must be a non-empty list"
             raise ValueError(msg)
-        if len(slugs) > 50:
-            msg = f"batch() accepts at most 50 slugs, got {len(slugs)}"
+        if len(slugs) > _MAX_BATCH_SLUGS:
+            msg = f"batch() accepts at most {_MAX_BATCH_SLUGS} slugs, got {len(slugs)}"
             raise ValueError(msg)
-        if any(not isinstance(s, str) or not s.strip() for s in slugs):
+        if any(
+            not isinstance(s, str)  # type: ignore[redundant-expr]  # callers without a type checker
+            or not s.strip()
+            for s in slugs
+        ):
             msg = "every slug must be a non-empty string"
             raise ValueError(msg)
         response = self._http.post("/v1/catalog/batch", json={"slugs": slugs})

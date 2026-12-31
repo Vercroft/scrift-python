@@ -1,7 +1,5 @@
 """Edge cases for rate-limit header parsing on JSON responses."""
 
-from __future__ import annotations
-
 import httpx
 
 from scrift._responses import service_response_from_http

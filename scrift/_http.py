@@ -1,8 +1,7 @@
 """Low-level HTTP transport - auth injection, error mapping, retry on 429."""
 
-from __future__ import annotations
-
 import time
+from http import HTTPStatus
 from typing import Any, NoReturn
 
 import httpx
@@ -76,7 +75,7 @@ class HttpClient:
     ) -> httpx.Response:
         response = self._client.request(method, path, params=params, json=json)
 
-        if response.status_code == 429:
+        if response.status_code == HTTPStatus.TOO_MANY_REQUESTS:
             retry_after = _parse_retry_after_seconds(response)
             delay = (
                 min(float(retry_after), _MAX_RETRY_AFTER_SECONDS)
@@ -101,7 +100,7 @@ def _parse_retry_after_seconds(response: httpx.Response) -> float | None:
         return None
     try:
         return float(header)
-    except (ValueError, TypeError):
+    except ValueError, TypeError:
         return None
 
 
@@ -122,17 +121,17 @@ def _raise_for_status(response: httpx.Response) -> NoReturn:
         body = response.json()
         error_code = body.get("error")
         message = body.get("message", message)
-    except (ValueError, UnicodeDecodeError):
+    except ValueError, UnicodeDecodeError:
         pass
 
     exc_cls: type[ScriftError]
-    if status == 401:
+    if status == HTTPStatus.UNAUTHORIZED:
         exc_cls = AuthenticationError
-    elif status == 404:
+    elif status == HTTPStatus.NOT_FOUND:
         exc_cls = NotFoundError
-    elif status == 422:
+    elif status == HTTPStatus.UNPROCESSABLE_CONTENT:
         exc_cls = ValidationError
-    elif status == 429:
+    elif status == HTTPStatus.TOO_MANY_REQUESTS:
         raise ScriftRateLimitError(
             message,
             status_code=status,

@@ -1,7 +1,5 @@
 """Tests for CatalogResource - get, list, batch, search."""
 
-from __future__ import annotations
-
 from typing import TYPE_CHECKING
 
 import httpx

@@ -1,17 +1,13 @@
 """SVG resource - fetch raw SVG bytes for a brand."""
 
-from __future__ import annotations
-
-from typing import TYPE_CHECKING
-
-if TYPE_CHECKING:
-    from scrift._http import HttpClient
+from scrift._http import HttpClient
 
 
 class SvgResource:
     """Operations on /v1/svg."""
 
     def __init__(self, http: HttpClient) -> None:
+        """Take the transport that every request goes through."""
         self._http = http
 
     def get(

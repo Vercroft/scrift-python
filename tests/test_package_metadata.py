@@ -5,8 +5,6 @@ page, and only a new release can change them. 0.2.2 shipped a ``Repository``
 link to an organisation that does not exist; this test makes that impossible.
 """
 
-from __future__ import annotations
-
 import re
 import tomllib
 from pathlib import Path

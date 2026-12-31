@@ -1,8 +1,6 @@
 """Attach JSON models to HTTP responses (body + X-RateLimit-* headers)."""
 
-from __future__ import annotations
-
-from typing import TYPE_CHECKING
+import httpx
 
 from scrift.models import (
     BatchResponse,
@@ -12,9 +10,6 @@ from scrift.models import (
     SearchResponse,
     ServiceResponse,
 )
-
-if TYPE_CHECKING:
-    import httpx
 
 
 def _rate_limit_from_headers(headers: httpx.Headers) -> RateLimitInfo | None:

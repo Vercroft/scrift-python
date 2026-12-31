@@ -1,7 +1,5 @@
 """ScriftClient - main entry point for the SDK."""
 
-from __future__ import annotations
-
 import warnings
 
 from scrift._api_key import validate_api_key

@@ -1,7 +1,5 @@
 """Tests for HTTP error mapping and 429 retry logic."""
 
-from __future__ import annotations
-
 from typing import TYPE_CHECKING
 from unittest.mock import patch
 

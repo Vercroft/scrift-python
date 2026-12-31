@@ -1,6 +1,6 @@
 """Scrift SDK exceptions - one mapping location for all API errors."""
 
-from __future__ import annotations
+from typing import override
 
 
 class ScriftError(Exception):
@@ -13,12 +13,15 @@ class ScriftError(Exception):
         status_code: int | None = None,
         error_code: str | None = None,
     ) -> None:
+        """Keep the message, the HTTP status and the API's error code."""
         super().__init__(message)
         self.message = message
         self.status_code = status_code
         self.error_code = error_code
 
+    @override
     def __repr__(self) -> str:
+        """Show the message with the status and the API's error code."""
         return (
             f"{type(self).__name__}("
             f"message={self.message!r}, "
@@ -50,10 +53,13 @@ class ScriftRateLimitError(ScriftError):
         error_code: str | None = None,
         retry_after: int | None = None,
     ) -> None:
+        """Keep what every error has, and the seconds to wait."""
         super().__init__(message, status_code=status_code, error_code=error_code)
         self.retry_after = retry_after
 
+    @override
     def __repr__(self) -> str:
+        """Show the message with the status and the API's error code."""
         return (
             f"{type(self).__name__}("
             f"message={self.message!r}, "

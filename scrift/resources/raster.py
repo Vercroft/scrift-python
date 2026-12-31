@@ -1,11 +1,8 @@
 """PNG and WebP raster endpoints - raw image bytes."""
 
-from __future__ import annotations
+from typing import Any
 
-from typing import TYPE_CHECKING, Any
-
-if TYPE_CHECKING:
-    from scrift._http import HttpClient
+from scrift._http import HttpClient
 
 _VALID_RASTER_SIZES: frozenset[int] = frozenset({32, 64, 128, 256, 512})
 
@@ -23,6 +20,7 @@ class RasterResource:
     """Operations on /v1/png and /v1/webp."""
 
     def __init__(self, http: HttpClient) -> None:
+        """Take the transport that every request goes through."""
         self._http = http
 
     def get_png(
