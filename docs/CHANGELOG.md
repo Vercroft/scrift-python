@@ -26,7 +26,7 @@ Versioning: [SemVer](https://semver.org/spec/v2.0.0.html)
 
 ### Changed
 
-- CI: publish workflow updated to 2026 standard — `actions/checkout@v6`,
+- CI: publish workflow updated to 2026 standard: `actions/checkout@v6`,
   `astral-sh/setup-uv@v7`, explicit Python 3.13, smoke test before publish,
   Trusted Publishing via OIDC (no API token stored anywhere)
 
