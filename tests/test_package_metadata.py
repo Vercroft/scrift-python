@@ -12,7 +12,7 @@ import tomllib
 from pathlib import Path
 
 _PYPROJECT = Path(__file__).resolve().parents[1] / "pyproject.toml"
-_THIS_REPOSITORY = "https://github.com/Phazeo/scrift-python"
+_THIS_REPOSITORY = "https://github.com/Vercroft/scrift-python"
 _GITHUB_URL = re.compile(r"https?://(?:www\.)?github\.com/[^\s\"'<>)]*", re.IGNORECASE)
 
 

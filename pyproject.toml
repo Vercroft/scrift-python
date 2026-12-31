@@ -1,43 +1,49 @@
 [project]
 name = "scrift"
-version = "0.2.3"
+dynamic = ["version"]
 description = "Python SDK for the Scrift brand asset API"
 readme = "README.md"
-requires-python = ">=3.13"
+requires-python = ">=3.14.10"
 license = "MIT"
-authors = [{ name = "Scrift", email = "hello@phazeo.com" }]
+authors = [{ name = "Scrift", email = "support@scrift.app" }]
 dependencies = [
-    "httpx>=0.27.0",
-    "pydantic>=2.0.0",
+    # httpx 1.0 changes the API this package uses.
+    "httpx>=0.27.0,<1",
+    # The first pydantic whose pydantic-core has wheels for Python 3.14.
+    "pydantic>=2.12.0",
 ]
 
 [project.urls]
 Homepage = "https://scrift.app"
 Documentation = "https://docs.scrift.app"
-Repository = "https://github.com/Phazeo/scrift-python"
+Repository = "https://github.com/Vercroft/scrift-python"
 
 [build-system]
-requires = ["hatchling"]
+requires = ["hatchling==1.33.0"]
 build-backend = "hatchling.build"
+
+# The one place that holds the version: __version__, which the User-Agent sends too.
+[tool.hatch.version]
+path = "scrift/__init__.py"
 
 [dependency-groups]
 dev = [
-    "mypy>=1.20.0",
-    "pytest>=9.0.3",
-    "pytest-cov>=7.1.0",
-    "respx>=0.22.0",
-    "ruff>=0.15.9",
+    "mypy==2.5.0",
+    "pytest==9.2.0",
+    "pytest-cov==7.1.0",
+    "respx==0.23.1",
+    "ruff==0.17.8",
 ]
 
 [tool.ruff]
-target-version = "py313"
+target-version = "py314"
 line-length = 99
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "N", "W", "UP", "B", "SIM", "TCH"]
 
 [tool.mypy]
-python_version = "3.13"
+python_version = "3.14"
 strict = true
 warn_return_any = true
 warn_unused_configs = true
@@ -48,3 +54,7 @@ testpaths = ["tests"]
 [tool.coverage.run]
 branch = true
 source = ["scrift"]
+
+[tool.uv]
+exclude-newer = "7 days"
+no-build = true
