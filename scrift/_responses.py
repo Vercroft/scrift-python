@@ -24,52 +24,46 @@ def _rate_limit_from_headers(headers: httpx.Headers) -> RateLimitInfo | None:
 
 
 def _header_int(headers: httpx.Headers, name: str) -> int | None:
-    raw = headers.get(name)
-    if raw is None or raw == "":
-        return None
     try:
-        return int(raw)
+        return int(headers.get(name, ""))
     except ValueError:
         return None
 
 
 def _read[Model: BaseModel](model: type[Model], response: httpx.Response) -> Model:
+    """Read the body as *model*, and attach the rate limit of the headers."""
     try:
-        return model.model_validate(response.json())
+        obj = model.model_validate(response.json())
     except (ValueError, RecursionError) as exc:  # pydantic's ValidationError is a ValueError
         msg = f"The answer is not the JSON of a {model.__name__}"
         raise APIError(msg, status_code=response.status_code) from exc
+    return obj.model_copy(update={"rate_limit": _rate_limit_from_headers(response.headers)})
 
 
 def service_response_from_http(response: httpx.Response) -> ServiceResponse:
-    obj = _read(ServiceResponse, response)
-    return obj.model_copy(update={"rate_limit": _rate_limit_from_headers(response.headers)})
+    return _read(ServiceResponse, response)
 
 
 def brand_response_from_http(response: httpx.Response) -> BrandResponse:
-    obj = _read(BrandResponse, response)
-    return obj.model_copy(update={"rate_limit": _rate_limit_from_headers(response.headers)})
+    return _read(BrandResponse, response)
 
 
 def batch_response_from_http(response: httpx.Response) -> BatchResponse:
     obj = _read(BatchResponse, response)
-    rl = _rate_limit_from_headers(response.headers)
-    merged = {
-        slug: (svc.model_copy(update={"rate_limit": rl}) if svc is not None else None)
+    results = {
+        slug: (svc.model_copy(update={"rate_limit": obj.rate_limit}) if svc is not None else None)
         for slug, svc in obj.results.items()
     }
-    return obj.model_copy(update={"rate_limit": rl, "results": merged})
+    return obj.model_copy(update={"results": results})
 
 
 def catalog_list_response_from_http(response: httpx.Response) -> CatalogListResponse:
     obj = _read(CatalogListResponse, response)
-    rl = _rate_limit_from_headers(response.headers)
-    items = [item.model_copy(update={"rate_limit": rl}) for item in obj.items]
-    return obj.model_copy(update={"rate_limit": rl, "items": items})
+    items = [item.model_copy(update={"rate_limit": obj.rate_limit}) for item in obj.items]
+    return obj.model_copy(update={"items": items})
 
 
 def search_response_from_http(response: httpx.Response) -> SearchResponse:
     obj = _read(SearchResponse, response)
-    rl = _rate_limit_from_headers(response.headers)
-    matches = [m.model_copy(update={"rate_limit": rl}) for m in obj.matches]
-    return obj.model_copy(update={"rate_limit": rl, "matches": matches})
+    matches = [m.model_copy(update={"rate_limit": obj.rate_limit}) for m in obj.matches]
+    return obj.model_copy(update={"matches": matches})

@@ -32,10 +32,7 @@ class RasterResource:
 
         Allowed ``size`` values: 32, 64, 128, 256, 512.
         """
-        path = f"/v1/png/{quote_slug(slug)}"
-        _validate_size(size)
-        response = self._http.get(path, params=_raster_params(size, variant))
-        return response.content
+        return self._get("png", slug, size, variant)
 
     def get_webp(
         self,
@@ -45,10 +42,12 @@ class RasterResource:
         variant: str | None = None,
     ) -> bytes:
         """Fetch WebP bytes for *slug* (``GET /v1/webp/{slug}``)."""
-        path = f"/v1/webp/{quote_slug(slug)}"
+        return self._get("webp", slug, size, variant)
+
+    def _get(self, kind: str, slug: str, size: int | None, variant: str | None) -> bytes:
+        path = f"/v1/{kind}/{quote_slug(slug)}"
         _validate_size(size)
-        response = self._http.get(path, params=_raster_params(size, variant))
-        return response.content
+        return self._http.get(path, params=_raster_params(size, variant)).content
 
 
 def _raster_params(size: int | None, variant: str | None) -> dict[str, Any] | None:

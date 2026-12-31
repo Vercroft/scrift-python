@@ -23,5 +23,6 @@ jobs:
         with:
           version: "0.13.7"
           enable-cache: false
+      # --refresh asks the index again. Without it uv trusts the lockfile and never looks at a version's age.
       - name: The Python lockfile holds only versions at least 7 days old
-        run: uv lock --check
+        run: uv lock --check --refresh

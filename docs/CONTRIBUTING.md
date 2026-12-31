@@ -21,7 +21,7 @@ names. Each row is what CI runs, in the job named in the last column.
 | Run them on Python 3.15, in an environment of its own | `UV_PROJECT_ENVIRONMENT=.venv-3.15 uv run --locked --python 3.15 pytest --cov` | Python 3.15 |
 | Run one test file | `uv run --locked pytest tests/test_catalog.py` | none |
 | Run the tests with the lowest httpx and pydantic the package promises | the block below | Lowest versions |
-| Check every locked package is at least 7 days old | `uv lock --check` | dependency-age |
+| Check every locked package is at least 7 days old | `uv lock --check --refresh` | dependency-age |
 | Run every small check, the hooks of `.pre-commit-config.yaml`: no em or en dashes, suppressions listed in `.suppressions` ([allowed forms](https://github.com/Vercroft/engineering-practices/blob/main/docs/suppressions.md)), zizmor (set up once: `VENV="${TMPDIR:-/tmp}/scrift-python-ci-venv"; python3 -m venv "$VENV"; "$VENV/bin/pip" install --require-hashes --only-binary :all: -r .github/requirements/pre-commit.txt -r .github/requirements/zizmor.txt`) | `PATH="$VENV/bin:$PATH" pre-commit run --all-files --hook-stage manual` | Repository checks |
 | Check the links between the repository's own files | `lychee --offline --no-progress './**/*.md'` | Local links |
 | Scan the staged changes for secrets with `.gitleaks.toml` (CI scans the full history) | `pre-commit run gitleaks` | Secret scan / Full history |

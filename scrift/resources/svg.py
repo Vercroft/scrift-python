@@ -21,8 +21,6 @@ class SvgResource:
 
         Returns the response body as ``bytes``.
         """
-        params: dict[str, object] = {}
-        if variant is not None:
-            params["variant"] = variant
-        response = self._http.get(f"/v1/svg/{quote_slug(slug)}", params=params or None)
+        params = None if variant is None else {"variant": variant}
+        response = self._http.get(f"/v1/svg/{quote_slug(slug)}", params=params)
         return response.content
