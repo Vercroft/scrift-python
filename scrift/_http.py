@@ -1,5 +1,6 @@
 """Low-level HTTP transport - auth injection, error mapping, retry on 429."""
 
+import math
 import time
 from http import HTTPStatus
 from typing import Any, NoReturn
@@ -99,9 +100,10 @@ def _parse_retry_after_seconds(response: httpx.Response) -> float | None:
     if header is None:
         return None
     try:
-        return float(header)
-    except ValueError, TypeError:
+        seconds = float(header)
+    except ValueError:
         return None
+    return seconds if math.isfinite(seconds) and seconds >= 0 else None
 
 
 def _retry_after_int(response: httpx.Response) -> int | None:
@@ -115,14 +117,17 @@ def _raise_for_status(response: httpx.Response) -> NoReturn:
     """Map HTTP status to the appropriate ScriftError subclass."""
     status = response.status_code
     error_code: str | None = None
-    message: str = f"HTTP {status}"
+    message = f"HTTP {status}"
 
     try:
         body = response.json()
-        error_code = body.get("error")
-        message = body.get("message", message)
-    except ValueError, UnicodeDecodeError:
-        pass
+    except ValueError, RecursionError:
+        body = None
+    if isinstance(body, dict):
+        if isinstance(body.get("error"), str):
+            error_code = body["error"]
+        if isinstance(body.get("message"), str):
+            message = body["message"]
 
     exc_cls: type[ScriftError]
     if status == HTTPStatus.UNAUTHORIZED:

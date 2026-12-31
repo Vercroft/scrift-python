@@ -80,6 +80,28 @@ class TestErrorMapping:
         assert exc_info.value.status_code == 502
         assert "502" in exc_info.value.message
 
+    @pytest.mark.parametrize(
+        "body",
+        [
+            pytest.param(b"[1]", id="list"),
+            pytest.param(b'"text"', id="string"),
+            pytest.param(b"null", id="null"),
+            pytest.param(b'{"error": 3, "message": 4}', id="fields-are-no-text"),
+            pytest.param(b"[" * 200_000, id="nested-too-deep"),
+        ],
+    )
+    def test_error_body_of_another_shape_counts_as_no_json(
+        self, respx_mock: respx.MockRouter, client: Scrift, body: bytes
+    ) -> None:
+        respx_mock.get("https://api.scrift.app/v1/catalog/stripe").mock(
+            return_value=httpx.Response(500, content=body)
+        )
+        with pytest.raises(APIError) as exc_info:
+            client.catalog.get("stripe")
+        assert exc_info.value.status_code == 500
+        assert exc_info.value.message == "HTTP 500"
+        assert exc_info.value.error_code is None
+
 
 class TestRateLimitRetry:
     def test_retries_on_429_then_succeeds(
@@ -167,6 +189,19 @@ class TestRateLimitRetry:
             with pytest.raises(ScriftRateLimitError) as exc_info:
                 client.catalog.get("stripe")
             assert exc_info.value.retry_after is None
+
+    @pytest.mark.parametrize("value", ["-1", "nan", "inf", "1e400"])
+    def test_retry_after_that_is_no_waiting_time_counts_as_absent(
+        self, respx_mock: respx.MockRouter, client: Scrift, value: str
+    ) -> None:
+        respx_mock.get("https://api.scrift.app/v1/catalog/stripe").mock(
+            return_value=httpx.Response(429, json=ERROR_RATE_LIMIT, headers={"Retry-After": value})
+        )
+        with patch("scrift._http.time.sleep") as mock_sleep:
+            with pytest.raises(ScriftRateLimitError) as exc_info:
+                client.catalog.get("stripe")
+            mock_sleep.assert_called_once_with(1.0)
+        assert exc_info.value.retry_after is None
 
 
 class TestContextManager:
