@@ -3,14 +3,12 @@
 from typing import Any
 
 from scrift._http import HttpClient
+from scrift._slug import quote_slug
 
 _VALID_RASTER_SIZES: frozenset[int] = frozenset({32, 64, 128, 256, 512})
 
 
-def _validate_raster_args(slug: str, size: int | None) -> None:
-    if not slug or not slug.strip():
-        msg = "slug must be a non-empty string"
-        raise ValueError(msg)
+def _validate_size(size: int | None) -> None:
     if size is not None and size not in _VALID_RASTER_SIZES:
         msg = f"size must be one of {sorted(_VALID_RASTER_SIZES)}, got {size}"
         raise ValueError(msg)
@@ -34,9 +32,9 @@ class RasterResource:
 
         Allowed ``size`` values: 32, 64, 128, 256, 512.
         """
-        _validate_raster_args(slug, size)
-        params = _raster_params(size, variant)
-        response = self._http.get(f"/v1/png/{slug}", params=params)
+        path = f"/v1/png/{quote_slug(slug)}"
+        _validate_size(size)
+        response = self._http.get(path, params=_raster_params(size, variant))
         return response.content
 
     def get_webp(
@@ -47,9 +45,9 @@ class RasterResource:
         variant: str | None = None,
     ) -> bytes:
         """Fetch WebP bytes for *slug* (``GET /v1/webp/{slug}``)."""
-        _validate_raster_args(slug, size)
-        params = _raster_params(size, variant)
-        response = self._http.get(f"/v1/webp/{slug}", params=params)
+        path = f"/v1/webp/{quote_slug(slug)}"
+        _validate_size(size)
+        response = self._http.get(path, params=_raster_params(size, variant))
         return response.content
 
 

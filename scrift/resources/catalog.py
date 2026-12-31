@@ -10,6 +10,7 @@ from scrift._responses import (
     search_response_from_http,
     service_response_from_http,
 )
+from scrift._slug import is_blank, quote_slug
 from scrift.models import BatchResponse, CatalogListResponse, SearchResponse, ServiceResponse
 
 _MAX_LIST_LIMIT: Final = 200
@@ -25,7 +26,7 @@ class CatalogResource:
 
     def get(self, slug: str) -> ServiceResponse:
         """Get a single brand by slug."""
-        response = self._http.get(f"/v1/catalog/{slug}")
+        response = self._http.get(f"/v1/catalog/{quote_slug(slug)}")
         return service_response_from_http(response)
 
     def list(
@@ -56,11 +57,7 @@ class CatalogResource:
         if len(slugs) > _MAX_BATCH_SLUGS:
             msg = f"batch() accepts at most {_MAX_BATCH_SLUGS} slugs, got {len(slugs)}"
             raise ValueError(msg)
-        if any(
-            not isinstance(s, str)  # type: ignore[redundant-expr]  # callers without a type checker
-            or not s.strip()
-            for s in slugs
-        ):
+        if any(is_blank(slug) for slug in slugs):
             msg = "every slug must be a non-empty string"
             raise ValueError(msg)
         response = self._http.post("/v1/catalog/batch", json={"slugs": slugs})
